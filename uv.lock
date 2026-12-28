@@ -204,7 +204,7 @@ name = "token-limits"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
-    { name = "pyobjc-framework-cocoa" },
+    { name = "pyobjc-framework-cocoa", marker = "sys_platform == 'darwin'" },
     { name = "tomlkit" },
 ]
 
@@ -219,7 +219,7 @@ packaging = [
 
 [package.metadata]
 requires-dist = [
-    { name = "pyobjc-framework-cocoa", specifier = ">=11.0" },
+    { name = "pyobjc-framework-cocoa", marker = "sys_platform == 'darwin'", specifier = ">=11.0" },
     { name = "tomlkit", specifier = ">=0.13.0" },
 ]
 

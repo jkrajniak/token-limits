@@ -1,5 +1,9 @@
 from pathlib import Path
 
+import pytest
+
+pytest.importorskip("AppKit")
+
 from token_limits.model import Severity
 from token_limits.ui.rings import (
     RingSpec,

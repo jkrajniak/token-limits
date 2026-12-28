@@ -1,3 +1,4 @@
+# ruff: noqa: E402
 from __future__ import annotations
 
 import threading
@@ -5,8 +6,10 @@ import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import AppKit
-import Foundation
+import pytest
+
+AppKit = pytest.importorskip("AppKit")
+Foundation = pytest.importorskip("Foundation")
 
 from token_limits.config import AppConfig, load_config
 from token_limits.model import Severity, Snapshot, Window
