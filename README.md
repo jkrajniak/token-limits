@@ -262,7 +262,7 @@ uv sync --python 3.13 --group dev --group packaging
 uv run python scripts/build_dmg.py
 ```
 
-Pushing a version tag (`git tag v0.1.0 && git push origin v0.1.0`) triggers [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds both Apple Silicon (`arm64`) and Intel (`x86_64`) `.dmg` images, publishes a GitHub Release with `SHA256SUMS.txt` and `token-limits.rb`, and updates [`jkrajniak/homebrew-tap`](https://github.com/jkrajniak/homebrew-tap) automatically.
+Pushing a version tag (`git tag v1.0.0 && git push origin v1.0.0`) triggers [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds both Apple Silicon (`arm64`) and Intel (`x86_64`) `.dmg` images, publishes a GitHub Release with `SHA256SUMS.txt` and `token-limits.rb`, and updates [`jkrajniak/homebrew-tap`](https://github.com/jkrajniak/homebrew-tap) automatically.
 
 ## Contributing
 

@@ -1,6 +1,6 @@
 [project]
 name = "token-limits"
-version = "0.1.0"
+version = "1.0.0"
 description = "TokenLimits: macOS menu bar app showing AI usage limits across Claude, Antigravity, Cursor, and OpenAI."
 readme = "README.md"
 license = { text = "MIT" }
@@ -8,7 +8,7 @@ authors = [{ name = "Jakub Krajniak" }]
 requires-python = ">=3.13,<3.14"
 keywords = ["macos", "menubar", "ai", "usage", "limits", "claude", "cursor", "openai", "antigravity"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Environment :: MacOS X :: Cocoa",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
