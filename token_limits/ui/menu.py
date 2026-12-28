@@ -549,7 +549,7 @@ def populate_menu(
             checked=login_enabled,
         )
     )
-    menu.addItem_(_make_action_item("Open Config…", "openConfig:", target))
+    menu.addItem_(_make_action_item("Settings…", "openSettings:", target, key=","))
     menu.addItem_(AppKit.NSMenuItem.separatorItem())
     menu.addItem_(_make_action_item("Quit TokenLimits", "quitApp:", target, key="q"))
     return menu

@@ -145,7 +145,9 @@ uv run pytest -v               # run test suite
 
 ## Configuration
 
-Settings changed from the dropdown (**Providers**, **Display**, **Start at Login**) save automatically to `~/.config/token-limits/config.toml` while preserving your comments. If the file ever has a syntax error, TokenLimits runs with defaults, shows the error in the dropdown, and refuses to overwrite your file.
+Open **Settings…** (`⌘,`) from the menu bar dropdown to configure providers, headline ring windows, display mode, warning/critical thresholds, refresh interval, and **Start at Login** in a native macOS Settings window (with an **Open config.toml…** button for advanced edits).
+
+All changes save automatically to `~/.config/token-limits/config.toml` while preserving your comments. If the file ever has a syntax error, TokenLimits runs with defaults, shows the error in the dropdown, and refuses to overwrite your file.
 
 ```toml
 # Refresh interval in seconds (minimum 60, default 300).
@@ -236,6 +238,7 @@ token_limits/
 └── ui/
     ├── rings.py             # Retina ring gauge drawing (AppKit)
     ├── menu.py              # Custom NSMenu bar & notice views
+    ├── settings.py          # Native macOS Settings window
     └── app.py               # NSStatusItem controller & CLI entrypoint
 packaging/
 ├── entry.py                 # PyInstaller app bundle entry

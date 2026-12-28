@@ -29,6 +29,7 @@ from token_limits.providers.loader import UserProviderLoadError, load_user_provi
 from token_limits.scheduler import ProviderState, Scheduler
 from token_limits.ui.menu import build_ring_specs, populate_menu
 from token_limits.ui.rings import render_status_bar_image
+from token_limits.ui.settings import SettingsWindowController
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +56,7 @@ class MenuBarController(Foundation.NSObject):
         self._menu.setDelegate_(self)
         self._menu_open = False
         self._observing_appearance = False
+        self._settings_controller: SettingsWindowController | None = None
 
         self._scheduler = Scheduler(
             self._enabled_providers(),
@@ -126,6 +128,8 @@ class MenuBarController(Foundation.NSObject):
 
     @objc.python_method
     def shutdown(self) -> None:
+        if self._settings_controller is not None:
+            self._settings_controller.close()
         self._scheduler.stop()
         if self._status_item is not None:
             button = self._status_item.button()
@@ -172,6 +176,34 @@ class MenuBarController(Foundation.NSObject):
         self._menu_open = False
 
     @objc.python_method
+    def _on_settings_changed(self, newly_enabled_id: str | None) -> None:
+        self._scheduler.set_interval(self._config.refresh_interval_seconds)
+        self._scheduler.set_providers(self._enabled_providers())
+        self.redraw_ui()
+        if newly_enabled_id:
+            self._scheduler.refresh_now([newly_enabled_id])
+
+    @objc.python_method
+    def _ensure_settings_controller(self) -> SettingsWindowController:
+        if self._settings_controller is None:
+            self._settings_controller = (
+                SettingsWindowController.alloc().initWithProviders_config_userErrors_launchAgentPath_getStates_onChange_(
+                    self._all_providers,
+                    self._config,
+                    self._user_errors,
+                    self._launch_agent_path,
+                    self._scheduler.get_all_states,
+                    self._on_settings_changed,
+                )
+            )
+        return self._settings_controller
+
+    @objc.python_method
+    def _sync_settings_panel(self) -> None:
+        if self._settings_controller is not None:
+            self._settings_controller.sync_from_config()
+
+    @objc.python_method
     def redraw_ui(self) -> None:
         states = self._scheduler.get_all_states()
         specs = build_ring_specs(self._all_providers, states, self._config)
@@ -183,6 +215,7 @@ class MenuBarController(Foundation.NSObject):
                 button.setToolTip_("TokenLimits")
         if not self._menu_open:
             self.rebuild_menu()
+        self._sync_settings_panel()
 
     @objc.python_method
     def rebuild_menu(self) -> None:
@@ -245,6 +278,10 @@ class MenuBarController(Foundation.NSObject):
         currently = is_start_at_login_enabled(self._launch_agent_path)
         set_start_at_login(not currently, plist_path=self._launch_agent_path)
         self.rebuild_menu()
+        self._sync_settings_panel()
+
+    def openSettings_(self, _sender) -> None:
+        self._ensure_settings_controller().show()
 
     def openConfig_(self, _sender) -> None:
         path = self._config.config_path
