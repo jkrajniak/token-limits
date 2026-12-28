@@ -1,150 +1,186 @@
-# TokenLimits
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.png">
+    <img alt="TokenLimits" src="docs/assets/banner-light.png" width="640">
+  </picture>
+</p>
 
-A lightweight Python macOS menu bar app that displays AI usage limits at a glance across **Claude**, **Antigravity**, **Cursor (Grok Build)**, and **OpenAI (ChatGPT/Codex)**.
+<p align="center">
+  <strong>Know how close you are to your AI usage limits. Right from your menu bar.</strong>
+</p>
 
-- One colour-coded ring gauge per enabled provider in the menu bar (with optional percentage text).
-- Dropdown showing every limit window with a progress bar, percentage (used or remaining), reset countdown, and last refresh age.
-- Read-only reuse of existing tool logins — never refreshes, modifies, copies, or logs credentials.
-- Single-file provider interface for adding custom providers.
+<p align="center">
+  <a href="https://github.com/jkrajniak/token-limits/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/jkrajniak/token-limits/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI"></a>
+  <a href="https://github.com/jkrajniak/token-limits/releases"><img src="https://img.shields.io/github/v/release/jkrajniak/token-limits?style=for-the-badge&color=blue" alt="Release"></a>
+  <a href="https://github.com/jkrajniak/token-limits/blob/main/LICENSE"><img src="https://img.shields.io/github/license/jkrajniak/token-limits?style=for-the-badge" alt="License"></a>
+  <img src="https://img.shields.io/badge/macOS-13%2B-000000?style=for-the-badge&logo=apple&logoColor=white" alt="macOS 13+">
+  <img src="https://img.shields.io/badge/Python-3.13-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.13">
+</p>
 
-## Installation
+---
 
-### Option 1: Download `.dmg` (macOS App)
+TokenLimits is a lightweight macOS menu bar app that shows your AI usage limits at a glance across **Claude**, **Antigravity**, **Cursor (Grok Build)**, and **OpenAI (ChatGPT/Codex)**. It auto-detects installed tools on first launch, draws native Retina ring gauges in the menu bar, and reuses existing tool logins in strict read-only mode.
 
-1. Download `TokenLimits-<version>-arm64.dmg` (Apple Silicon) or `TokenLimits-<version>-x86_64.dmg` (Intel) from [GitHub Releases](https://github.com/jkrajniak/token-limits/releases).
-2. Open the `.dmg` and drag **TokenLimits.app** into **Applications**.
-3. Launch **TokenLimits** from Applications.
+<p align="center">
+  <img src="docs/assets/preview.png" alt="TokenLimits light and dark menu bar preview" width="660">
+</p>
 
-> **Unsigned build note:** Until releases are signed and notarized with an Apple Developer ID, macOS Gatekeeper may block the first launch. Either right-click `TokenLimits.app` → **Open**, or run:
-> ```bash
-> xattr -cr /Applications/TokenLimits.app
-> ```
+## Features
 
-### Option 2: Homebrew (Cask)
+- **Native menu bar rings** — one colour-coded Retina ring gauge per enabled provider with crisp marks (`C`, `A`, `G`, `O`), optional percentage text, and automatic light/dark appearance switching
+- **Used or remaining mode** — toggle between `% used` and `% left` while keeping warning (70%) and critical (90%) colours tied to quota consumed
+- **Zero-config first launch** — auto-detects signed-in tools and writes a commented TOML config you can edit from the menu or by hand
+- **Strict read-only credentials** — reuses existing sessions without ever refreshing, modifying, copying, or logging tokens; credentials are only ever sent over HTTPS to their owning vendor
+- **Failure isolation & stale state** — background worker threads with per-provider timeouts and rate-limit backoff keep the menu responsive and preserve last known values with their age and reason if a provider fails
+- **Single-file custom providers** — drop an opt-in Python file into `~/.config/token-limits/providers/` without touching display or refresh code
+- **Small Python + PyObjC codebase** — no Electron, no web views, no Swift toolchain required
 
-Once published to `jkrajniak/homebrew-tap`:
+## Supported Providers
+
+| Provider | Mark | Windows tracked | Read-only source | Sign in via |
+|---|---|---|---|---|
+| **Claude** | `C` | 5-hour, Weekly, model-specific weekly (Opus/Sonnet) | Keychain `Claude Code-credentials` (fallback: `~/.claude/.credentials.json`) | `claude` |
+| **Antigravity** | `A` | 5-hour & Weekly per model group (Gemini, Claude/GPT) | `agy usage --json` | `agy login` |
+| **Cursor (Grok Build)** | `G` | Included plan (Auto/API breakdown) & on-demand when limited | Keychain `cursor-access-token` (fallback: read-only `state.vscdb`) | Cursor app / CLI |
+| **OpenAI** | `O` | ChatGPT/Codex 5-hour, Weekly, and code review limits | `~/.codex/auth.json` (or `$CODEX_HOME/auth.json`) | `codex login` |
+
+<details>
+<summary><strong>macOS Keychain prompts & credential safety</strong></summary>
+
+For **Claude** and **Cursor**, TokenLimits reads existing tokens via `/usr/bin/security` in read-only mode and never refreshes or modifies them.
+
+- The first time TokenLimits fetches Claude or Cursor usage, macOS may ask whether to allow `security` to read `Claude Code-credentials` or `cursor-access-token`.
+- Clicking **Allow** authorizes that read; clicking **Always Allow** avoids future prompts.
+- **Security note:** Choosing **Always Allow** for `/usr/bin/security` allows any local process running as your user that invokes `security` to read that Keychain item. If you prefer not to grant that, click **Allow** or untick that provider under **Providers**.
+- If a borrowed token expires while its owning tool is idle, TokenLimits keeps the last known values marked **Stale** and shows which tool to open to sign in again.
+
+See [SECURITY.md](SECURITY.md) for full details.
+
+</details>
+
+## Install
+
+### Homebrew (recommended)
 
 ```bash
 brew tap jkrajniak/tap
 brew install --cask token-limits
 ```
 
-To upgrade later:
+Upgrade later with `brew upgrade --cask token-limits`.
+
+### Download `.dmg`
+
+1. Download `TokenLimits-<version>-arm64.dmg` (Apple Silicon) or `TokenLimits-<version>-x86_64.dmg` (Intel) from [GitHub Releases](https://github.com/jkrajniak/token-limits/releases).
+2. Open the `.dmg` and drag **TokenLimits.app** into **Applications**.
+3. Launch **TokenLimits** from Applications.
+
+<details>
+<summary><strong>Unsigned app / Gatekeeper note</strong></summary>
+
+Until releases are signed and notarized with an Apple Developer ID, macOS Gatekeeper may block the first launch. Either right-click `TokenLimits.app` → **Open**, or run:
 
 ```bash
-brew upgrade --cask token-limits
+xattr -cr /Applications/TokenLimits.app
 ```
 
-### Option 3: Install via `uv` (CLI / from source)
+</details>
 
-Requires [`uv`](https://docs.astral.sh/uv/) (which manages Python 3.13 automatically):
+### Install via `uv` (CLI / from source)
+
+Requires [`uv`](https://docs.astral.sh/uv/) (manages Python 3.13 automatically):
 
 ```bash
+git clone https://github.com/jkrajniak/token-limits.git
+cd token-limits
 uv tool install .
 token-limits
 ```
 
-To upgrade after local edits:
-
-```bash
-uv tool install --reinstall .
-```
-
-### Run from a checkout (development)
+### Development
 
 ```bash
 uv sync --python 3.13 --group dev
-uv run token-limits
+uv run token-limits --demo     # try UI with sample data (no logins needed)
+uv run ruff check .            # lint
+uv run pytest -v               # run test suite
 ```
 
-Try the UI with fake data (no accounts or Keychain prompts required):
+## How It Works
 
-```bash
-uv run token-limits --demo
+```text
+┌────────────────────────────────────────────────────────────────┐
+│                        macOS Menu Bar                          │
+│                    [ (C) (A) (G) (O) ]  ← TokenLimits          │
+├────────────────────────────────────────────────────────────────┤
+│                             │                                  │
+│         ┌───────────────────▼───────────────────┐              │
+│         │          MenuBarController            │              │
+│         │  NSStatusItem rings, custom NSMenu    │              │
+│         │  views, light/dark KVO, settings      │              │
+│         └───────────────────▲───────────────────┘              │
+│                             │ main-thread dispatch             │
+│         ┌───────────────────┴───────────────────┐              │
+│         │              Scheduler                │              │
+│         │  worker threads, per-provider timeout,│              │
+│         │  rate-limit backoff, stale retention  │              │
+│         └────┬──────────┬──────────┬─────────┬──┘              │
+│              │          │          │         │                 │
+│       ┌──────▼──┐ ┌─────▼─────┐ ┌──▼─────┐ ┌─▼──────┐          │
+│       │ Claude  │ │Antigravity│ │ Cursor │ │ OpenAI │  + user  │
+│       └────┬────┘ └─────┬─────┘ └──┬─────┘ └─┬──────┘ providers│
+│            │            │          │         │                 │
+│       ┌────▼────────────▼──────────▼─────────▼──────────┐      │
+│       │       Read-Only Local Logins & Vendor HTTPS     │      │
+│       │  Keychain · agy CLI · state.vscdb · auth.json   │      │
+│       └─────────────────────────────────────────────────┘      │
+│                                                                │
+│       ┌─────────────────────────────────────────────────┐      │
+│       │  ~/.config/token-limits/config.toml (tomlkit)   │      │
+│       │  ~/Library/LaunchAgents/com.token-limits.app    │      │
+│       └─────────────────────────────────────────────────┘      │
+└────────────────────────────────────────────────────────────────┘
 ```
-
-Run tests & linter:
-
-```bash
-uv run ruff check .
-uv run pytest -v
-```
-
-Render ring gauges to a PNG preview sheet:
-
-```bash
-uv run python scripts/render_rings.py renders/rings_preview.png
-```
-
-## Sign-In per Provider
-
-TokenLimits never signs in on your behalf and never refreshes tokens (to avoid invalidating the owning tool's session). Sign in using each tool's own login flow:
-
-| Provider | Mark | How to sign in | Read-only source |
-|---|---|---|---|
-| **Claude** | `C` | Run `claude` and complete sign-in | Keychain `Claude Code-credentials` (fallback: `~/.claude/.credentials.json`) |
-| **Antigravity** | `A` | Install `agy` and run `agy login` | `agy usage --json` |
-| **Cursor (Grok Build)** | `G` | Sign in to the Cursor app or CLI | Keychain `cursor-access-token` (fallback: read-only `state.vscdb`) |
-| **OpenAI** | `O` | Install Codex CLI (`npm i -g @openai/codex` or `brew install --cask codex`) and run `codex login` | `~/.codex/auth.json` (or `$CODEX_HOME/auth.json`) |
-
-If a borrowed token expires while the owning tool is idle, TokenLimits keeps the last known values marked **Stale** and shows which command or app to open to refresh the session.
-
-## macOS Keychain Prompts
-
-For **Claude** and **Cursor**, TokenLimits reads existing tokens via `/usr/bin/security` in read-only mode.
-
-- The first time TokenLimits fetches Claude or Cursor usage, macOS may prompt you to allow `security` to access `Claude Code-credentials` or `cursor-access-token`.
-- Clicking **Allow** authorizes that single read; clicking **Always Allow** avoids future prompts.
-- **Security note:** Choosing **Always Allow** for `/usr/bin/security` permits any local process running as your user that invokes `security` to read that Keychain item. If you prefer not to grant that, click **Allow** or disable that provider under **Providers**.
 
 ## Configuration
 
-On first launch, TokenLimits auto-detects installed tools/logins and writes a commented TOML file at:
-
-```
-~/.config/token-limits/config.toml
-```
-
-You can edit this file directly (or open it via **Open Config…** in the menu). Changes made from the menu preserve your comments, and if the file has a syntax error the app runs with defaults, displays the error in the dropdown, and refuses to overwrite your file.
-
-### Config Reference
+Settings changed from the dropdown (**Providers**, **Display**, **Start at Login**) save automatically to `~/.config/token-limits/config.toml` while preserving your comments. If the file ever has a syntax error, TokenLimits runs with defaults, shows the error in the dropdown, and refuses to overwrite your file.
 
 ```toml
 # Refresh interval in seconds (minimum 60, default 300).
 refresh_interval_seconds = 300
 
 # Percentage display mode: "used" or "remaining".
-# Warning and critical colours always follow the % used.
 display_mode = "used"
 
 # Show percentage text next to each ring in the menu bar.
 show_percent = false
 
-# Warning and critical thresholds (% used).
+# Warning and critical thresholds (always measured by % used).
 warning_threshold = 70.0
 critical_threshold = 90.0
 
-# Enabled provider IDs in menu bar order.
+# Enabled providers in menu bar order (auto-detected on first launch).
 enabled_providers = ["claude", "antigravity", "cursor"]
 
 # Opt-in user provider scripts in ~/.config/token-limits/providers/.
-# Scripts in that directory are never executed unless explicitly listed here.
 user_providers = []
 
-# Optional headline window per provider (matches window id or label).
-# By default, the ring shows the window with the highest % used.
+# Optional headline window per provider (window id or label).
 [headline_windows]
 # claude = "five_hour"
 ```
 
-You can override the config path via `--config /path/to/config.toml` or `TOKEN_LIMITS_CONFIG`.
+Override the config location with `--config /path/to/config.toml` or `TOKEN_LIMITS_CONFIG`.
 
-## Writing a Custom Provider
+<details>
+<summary><strong>Writing a custom provider</strong></summary>
 
-1. Create a Python file in `~/.config/token-limits/providers/` (for example, `~/.config/token-limits/providers/acme.py`):
+1. Create a Python file in `~/.config/token-limits/providers/` (for example, `acme.py`):
 
 ```python
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from token_limits.model import Snapshot, Window
 from token_limits.providers.base import Provider
@@ -159,7 +195,7 @@ class AcmeProvider(Provider):
         return True
 
     def fetch(self) -> Snapshot:
-        reset_at = datetime.now(timezone.utc) + timedelta(hours=4)
+        reset_at = datetime.now(UTC) + timedelta(hours=4)
         return Snapshot(
             provider_id=self.id,
             windows=(
@@ -169,54 +205,66 @@ class AcmeProvider(Provider):
         )
 ```
 
-You may expose either a single `Provider` subclass, a `create_provider()` function, or a module-level `PROVIDER` instance.
+Expose either a single `Provider` subclass, a `create_provider()` function, or a module-level `PROVIDER` instance.
 
-2. Explicitly opt in by listing the file in `~/.config/token-limits/config.toml`:
+2. Explicitly opt in inside `~/.config/token-limits/config.toml`:
 
 ```toml
 user_providers = ["acme.py"]
 ```
 
-3. Restart TokenLimits. Unlisted files in the `providers/` directory are never imported or executed. If a listed file fails to load, the rest of the app keeps running and the error is shown in the dropdown.
+3. Restart TokenLimits. Unlisted files in `providers/` are never executed, and broken provider files are reported in the dropdown without stopping other providers.
 
-## Start at Login
+</details>
 
-Toggle **Start at Login** in the dropdown menu to write or remove:
+## Project Structure
 
+```text
+token_limits/
+├── model.py                 # Window, Snapshot, severity, safe error hierarchy
+├── scheduler.py             # Background worker polling, timeouts, backoff, stale state
+├── config.py                # First-launch detection & comment-preserving TOML config
+├── launch_agent.py          # Start-at-login LaunchAgent plist management
+├── providers/
+│   ├── base.py              # Provider interface
+│   ├── _common.py           # Read-only Keychain & vendor-locked HTTPS helpers
+│   ├── claude.py            # Claude Code OAuth usage
+│   ├── antigravity.py       # Antigravity `agy usage --json`
+│   ├── cursor.py            # Cursor (Grok Build) usage summary
+│   ├── openai.py            # OpenAI ChatGPT/Codex plan limits
+│   └── loader.py            # Opt-in user provider loader
+└── ui/
+    ├── rings.py             # Retina ring gauge drawing (AppKit)
+    ├── menu.py              # Custom NSMenu bar & notice views
+    └── app.py               # NSStatusItem controller & CLI entrypoint
+packaging/
+├── entry.py                 # PyInstaller app bundle entry
+├── TokenLimits.icns         # Multi-resolution macOS app icon
+└── homebrew/Casks/          # Homebrew Cask template
+scripts/
+├── build_dmg.py             # Build TokenLimits.app & drag-to-Applications .dmg
+├── generate_icon.py         # Render TokenLimits.icns via AppKit + iconutil
+├── generate_readme_assets.py# Render README light/dark banners & UI preview
+├── render_homebrew_cask.py  # Stamp release SHA256s into Homebrew Cask
+└── render_rings.py          # Render ring states contact sheet for visual review
+tests/                       # Unit, fixture, secret-safety, and AppKit UI tests
 ```
-~/Library/LaunchAgents/com.token-limits.app.plist
-```
 
-This works for both the bundled `TokenLimits.app` (from `.dmg` / Homebrew) and `uv tool install`, starting TokenLimits automatically at login with no terminal window or Dock icon.
+## Building & Releasing
 
-## Building a `.dmg` & Releasing
-
-### Build locally
+Build `TokenLimits.app` and a `.dmg` locally:
 
 ```bash
 uv sync --python 3.13 --group dev --group packaging
 uv run python scripts/build_dmg.py
 ```
 
-This generates `packaging/TokenLimits.icns` (if needed), builds `dist/TokenLimits.app` via PyInstaller, ad-hoc signs it, and packages `dist/TokenLimits-<version>-<arch>.dmg` with an `Applications` symlink.
+Pushing a version tag (`git tag v0.1.0 && git push origin v0.1.0`) triggers [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds both Apple Silicon (`arm64`) and Intel (`x86_64`) `.dmg` images, publishes a GitHub Release with `SHA256SUMS.txt` and `token-limits.rb`, and updates [`jkrajniak/homebrew-tap`](https://github.com/jkrajniak/homebrew-tap) automatically.
 
-### GitHub Release & Homebrew Tap Automation
+## Contributing
 
-Tagging a release triggers [`.github/workflows/release.yml`](.github/workflows/release.yml):
-
-```bash
-# 1. Bump version in pyproject.toml
-# 2. Commit and push a semver tag:
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-The workflow automatically:
-1. Runs `ruff` and `pytest` on macOS.
-2. Builds `TokenLimits-<version>-arm64.dmg` (Apple Silicon) and `TokenLimits-<version>-x86_64.dmg` (Intel).
-3. Publishes a GitHub Release with both `.dmg` files, `SHA256SUMS.txt`, and a ready-to-use Homebrew Cask `token-limits.rb`.
-4. *(Optional)* When `jkrajniak/homebrew-tap` is linked via a `HOMEBREW_TAP_DEPLOY_KEY` (write-enabled deploy key) or `HOMEBREW_TAP_TOKEN` repository secret, the release workflow automatically updates `Casks/token-limits.rb` in the tap.
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, testing, and guidelines for adding a new provider.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE) for details.
