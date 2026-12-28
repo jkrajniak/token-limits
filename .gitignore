@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Build & packaging artifacts
+build/
+dist/
+*.dmg
+*.app/
+*.iconset/
+*.spec
+
+# macOS & editors
+.DS_Store
+.AppleDouble
+.LSOverride
+.idea/
+.vscode/
+
+# Local visual review renders
+renders/

@@ -1,0 +1,22 @@
+{
+  "five_hour": {
+    "utilization": 9.0,
+    "utilization_precise": 8.7,
+    "resets_at": "2026-12-28T13:30:00+00:00"
+  },
+  "seven_day": {
+    "utilization": 18.0,
+    "utilization_precise": 17.9,
+    "resets_at": "2026-12-29T13:00:00+00:00"
+  },
+  "seven_day_sonnet": {
+    "utilization": 42.0,
+    "resets_at": "2026-12-30T10:00:00+00:00"
+  },
+  "seven_day_opus": {
+    "utilization": 75.0,
+    "resets_at": "2026-12-30T10:00:00+00:00"
+  },
+  "seven_day_oauth_apps": null,
+  "seven_day_cowork": null
+}

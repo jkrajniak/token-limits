@@ -1,0 +1,168 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build (e.g. 0.1.0; defaults to pyproject.toml version)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Verify tests before release
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --python 3.13 --group dev
+      - run: uv run ruff check .
+      - run: uv run pytest -v
+
+  build-dmg:
+    name: Build .dmg (${{ matrix.arch }})
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x86_64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Resolve release version
+        id: ver
+        shell: bash
+        run: |
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          elif [[ -n "${{ inputs.version }}" ]]; then
+            VERSION="${{ inputs.version }}"
+            VERSION="${VERSION#v}"
+          else
+            VERSION="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Sync dependencies including packaging
+        run: uv sync --python 3.13 --group dev --group packaging
+
+      - name: Build TokenLimits.app and .dmg
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          uv run python scripts/build_dmg.py \
+            --version "${{ steps.ver.outputs.version }}" \
+            --arch "${{ matrix.arch }}"
+
+      - name: Smoke-test bundled executable
+        run: ./dist/TokenLimits.app/Contents/MacOS/TokenLimits --help
+
+      - name: Compute SHA256 checksum
+        run: |
+          cd dist
+          shasum -a 256 "TokenLimits-${{ steps.ver.outputs.version }}-${{ matrix.arch }}.dmg" > "TokenLimits-${{ steps.ver.outputs.version }}-${{ matrix.arch }}.dmg.sha256"
+          cat "TokenLimits-${{ steps.ver.outputs.version }}-${{ matrix.arch }}.dmg.sha256"
+
+      - name: Upload .dmg artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dmg-${{ matrix.arch }}
+          path: |
+            dist/TokenLimits-${{ steps.ver.outputs.version }}-${{ matrix.arch }}.dmg
+            dist/TokenLimits-${{ steps.ver.outputs.version }}-${{ matrix.arch }}.dmg.sha256
+
+  publish:
+    name: Publish GitHub Release & Homebrew Cask
+    needs: build-dmg
+    if: github.ref_type == 'tag'
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+
+      - name: Assemble checksums and Homebrew Cask
+        id: prep
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+          cat release-artifacts/*.sha256 > release-artifacts/SHA256SUMS.txt
+          ARM_SHA="$(awk '{print $1}' "release-artifacts/TokenLimits-${VERSION}-arm64.dmg.sha256")"
+          X86_SHA="$(awk '{print $1}' "release-artifacts/TokenLimits-${VERSION}-x86_64.dmg.sha256")"
+
+          python3 scripts/render_homebrew_cask.py \
+            --repo "${GITHUB_REPOSITORY}" \
+            --version "${VERSION}" \
+            --arm64-sha "${ARM_SHA}" \
+            --x86_64-sha "${X86_SHA}" \
+            --output release-artifacts/token-limits.rb
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${{ steps.prep.outputs.version }}"
+          gh release create "${GITHUB_REF_NAME}" \
+            "release-artifacts/TokenLimits-${VERSION}-arm64.dmg" \
+            "release-artifacts/TokenLimits-${VERSION}-x86_64.dmg" \
+            "release-artifacts/SHA256SUMS.txt" \
+            "release-artifacts/token-limits.rb" \
+            --title "TokenLimits v${VERSION}" \
+            --generate-notes
+
+      - name: Update Homebrew tap repository (optional)
+        if: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY != '' || secrets.HOMEBREW_TAP_TOKEN != '' }}
+        env:
+          TAP_REPO: ${{ vars.HOMEBREW_TAP_REPO || format('{0}/homebrew-tap', github.repository_owner) }}
+          TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          VERSION="${{ steps.prep.outputs.version }}"
+          if [[ -n "${TAP_DEPLOY_KEY}" ]]; then
+            mkdir -p ~/.ssh
+            printf '%s\n' "${TAP_DEPLOY_KEY}" > ~/.ssh/tap_deploy_key
+            chmod 600 ~/.ssh/tap_deploy_key
+            ssh-keyscan -t ed25519,rsa github.com >> ~/.ssh/known_hosts 2>/dev/null
+            GIT_SSH_COMMAND="ssh -i ~/.ssh/tap_deploy_key -o IdentitiesOnly=yes" \
+              git clone "git@github.com:${TAP_REPO}.git" tap-repo
+          else
+            git clone "https://x-access-token:${TAP_TOKEN}@github.com/${TAP_REPO}.git" tap-repo
+          fi
+          mkdir -p tap-repo/Casks
+          cp release-artifacts/token-limits.rb tap-repo/Casks/token-limits.rb
+          cd tap-repo
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/token-limits.rb
+          if ! git diff --cached --quiet; then
+            git commit -m "Update token-limits cask to v${VERSION}"
+            if [[ -n "${TAP_DEPLOY_KEY}" ]]; then
+              GIT_SSH_COMMAND="ssh -i ~/.ssh/tap_deploy_key -o IdentitiesOnly=yes" git push
+            else
+              git push
+            fi
+          fi
+          rm -f ~/.ssh/tap_deploy_key

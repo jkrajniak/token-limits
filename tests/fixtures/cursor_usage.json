@@ -1,0 +1,37 @@
+{
+  "billingCycleStart": "2026-12-07T09:02:22.000Z",
+  "billingCycleEnd": "2027-01-07T09:02:22.000Z",
+  "membershipType": "enterprise",
+  "limitType": "team",
+  "isUnlimited": false,
+  "individualUsage": {
+    "plan": {
+      "enabled": true,
+      "used": 2000,
+      "limit": 2000,
+      "remaining": 0,
+      "breakdown": {
+        "included": 2000,
+        "bonus": 44877,
+        "total": 46877
+      },
+      "autoPercentUsed": 21.313492063492063,
+      "apiPercentUsed": 100,
+      "totalPercentUsed": 32.10753424657534
+    },
+    "onDemand": {
+      "enabled": true,
+      "used": 14111,
+      "limit": null,
+      "remaining": null
+    }
+  },
+  "teamUsage": {
+    "onDemand": {
+      "enabled": true,
+      "used": 26097,
+      "limit": 160000,
+      "remaining": 133903
+    }
+  }
+}
